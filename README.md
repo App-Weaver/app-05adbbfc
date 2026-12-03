@@ -2,6 +2,7 @@
 
 A learning app for Ruby on Rails developers with AWS experience who are learning C#/.NET and Azure.
 
+- **Learning path** – guided courses (C# foundations, ASP.NET Core, EF Core, Azure from code); each lesson ends with a quiz and a Rails → C# coding challenge checked automatically. Content lives in `lib/learning/curriculum.json`.
 - **Rosetta mappings** – concept cards with side-by-side Ruby/C# markdown snippets, search by source or target, filters by type, service category and bounded context.
 - **Cloud dictionary** – AWS → Azure mappings grouped by service type.
 - **DDD** – bounded contexts, ubiquitous-language glossary, term relationship graph.

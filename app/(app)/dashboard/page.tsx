@@ -3,6 +3,8 @@ import ConceptCard from "@/components/ConceptCard";
 import { ConfidenceForm } from "@/components/Confidence";
 import { loadStarterPack, rateConcept } from "@/lib/actions";
 import { queryOne } from "@/lib/db";
+import { PATH } from "@/lib/learning/curriculum";
+import { completedCount, getProgressMap, nextLesson } from "@/lib/learning/progress";
 import { dailyReview } from "@/lib/queries";
 import { requireUser } from "@/lib/session";
 
@@ -10,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Dashboard() {
   const user = await requireUser();
-  const [stats, review] = await Promise.all([
+  const [stats, review, learning] = await Promise.all([
     queryOne<{ total: number; rated: number; avg: number | null; gaps: number; terms: number; checklists: number }>(
       `SELECT
          (SELECT count(*)::int FROM concepts WHERE user_id=$1) AS total,
@@ -22,7 +24,10 @@ export default async function Dashboard() {
       [user.id],
     ),
     dailyReview(user.id),
+    getProgressMap(user.id),
   ]);
+  const lessonsDone = completedCount(learning);
+  const upNext = nextLesson(learning);
   const s = stats ?? { total: 0, rated: 0, avg: null, gaps: 0, terms: 0, checklists: 0 };
 
   return (
@@ -46,6 +51,21 @@ export default async function Dashboard() {
           </div>
         ))}
       </div>
+
+      <section className="card flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="label">Learning path</div>
+          <div className="font-semibold">
+            {upNext ? `Up next: ${upNext.title}` : "All lessons complete"}
+          </div>
+          <p className="muted">
+            {lessonsDone}/{PATH.length} lessons complete{upNext ? ` · ${upNext.courseTitle}` : ""}
+          </p>
+        </div>
+        <Link href={upNext?.href ?? "/learn"} className="btn-primary">
+          {upNext ? (lessonsDone === 0 ? "Start learning" : "Continue lesson") : "Review path"} →
+        </Link>
+      </section>
 
       <section>
         <div className="mb-3 flex items-end justify-between">

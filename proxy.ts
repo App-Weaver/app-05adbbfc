@@ -11,6 +11,7 @@ export default async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/dashboard/:path*",
+    "/learn/:path*",
     "/concepts/:path*",
     "/cloud/:path*",
     "/contexts/:path*",

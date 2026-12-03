@@ -1,0 +1,982 @@
+[
+  {
+    "slug": "csharp-foundations",
+    "title": "C# Foundations for Rubyists",
+    "description": "Static types, classes, records and LINQ — the everyday C# you need before touching ASP.NET Core.",
+    "lessons": [
+      {
+        "slug": "types-and-methods",
+        "title": "Static types, methods & string interpolation",
+        "summary": "From duck typing to compile-time types without losing Ruby's expressiveness.",
+        "minutes": 15,
+        "body": "Ruby checks types at runtime; C# checks them **at compile time**. That sounds heavy, but modern C# keeps most of the ceremony out of your way.\n\n### Variables and inference\n\n```ruby\ncount = 3\nname = \"Ada\"\n```\n\n```csharp\nvar count = 3;        // inferred as int — still statically typed\nstring name = \"Ada\";  // explicit type\n```\n\n`var` is *not* dynamic: the compiler picks the type once and it can never change.\n\n### Methods\n\nRuby methods return the last expression. C# methods declare a return type and use `return` (or an expression body `=>`).\n\n```csharp\npublic static int Add(int a, int b) => a + b;\n\npublic static string Describe(int count)\n{\n    if (count == 0) return \"none\";\n    return $\"{count} items\";\n}\n```\n\nKeyword arguments with defaults become **optional parameters**: `bool excited = false`. Callers can still name them: `Greet(\"Ada\", excited: true)`.\n\n### Strings\n\n| Ruby | C# |\n|------|----|\n| `\"Hi #{name}\"` | `$\"Hi {name}\"` |\n| `'raw \\n'` | `@\"raw \\n\"` (verbatim) |\n| `name.upcase` | `name.ToUpper()` |\n| `nil` | `null` |\n\n### Nullability\n\nWith nullable reference types enabled (the default in new projects) `string` means *never null* and `string?` means *may be null*. The compiler warns you when you forget a null check — think of it as a built-in `NoMethodError on nil` detector.\n",
+        "quiz": [
+          {
+            "id": "q1",
+            "prompt": "What does `var` do in C#?",
+            "options": [
+              "Makes the variable dynamically typed, like Ruby",
+              "Lets the compiler infer a fixed static type",
+              "Declares a global variable",
+              "Creates a read-only constant"
+            ],
+            "answer": 1,
+            "explanation": "`var` is type inference. The variable is still statically typed; you just don't have to spell the type out."
+          },
+          {
+            "id": "q2",
+            "prompt": "Which C# expression is equivalent to Ruby's `\"Hello, #{name}\"`?",
+            "options": [
+              "\"Hello, #{name}\"",
+              "@\"Hello, {name}\"",
+              "$\"Hello, {name}\"",
+              "\"Hello, \" .. name"
+            ],
+            "answer": 2,
+            "explanation": "The `$` prefix turns a string into an interpolated string; expressions go in `{}`."
+          },
+          {
+            "id": "q3",
+            "prompt": "With nullable reference types enabled, what does `string? email` mean?",
+            "options": [
+              "`email` is optional and can be omitted by callers",
+              "`email` may hold null, so the compiler expects you to check it",
+              "`email` is a single character",
+              "`email` is validated with a regex"
+            ],
+            "answer": 1,
+            "explanation": "`?` on a reference type is a nullability annotation. The compiler warns when you dereference it without a null check."
+          }
+        ],
+        "exercise": {
+          "prompt": "Translate this Ruby method into a C# method named `Greet`. It should return a `string`, take a `string name`, and have an optional `bool excited` parameter that defaults to `false`.",
+          "rails": "def greet(name, excited: false)\n  greeting = \"Hello, #{name}\"\n  excited ? \"#{greeting}!\" : greeting\nend",
+          "starter": "// Translate greet(name, excited: false) into C#\n",
+          "checks": [
+            {
+              "label": "Declares a method named Greet that returns string",
+              "pattern": "\\bstring\\s+Greet\\s*\\(",
+              "hint": "Start with `public static string Greet(...)`."
+            },
+            {
+              "label": "Takes a string name parameter",
+              "pattern": "Greet\\s*\\(\\s*string\\s+name\\b",
+              "hint": "The first parameter should be `string name`."
+            },
+            {
+              "label": "Has an optional bool excited parameter defaulting to false",
+              "pattern": "\\bbool\\s+excited\\s*=\\s*false\\b",
+              "hint": "Ruby keyword defaults map to optional parameters: `bool excited = false`."
+            },
+            {
+              "label": "Uses string interpolation with name",
+              "pattern": "(?:\\$@?|@\\$)\\\"[^\\\"\\n]*\\{\\s*name\\s*\\}",
+              "hint": "Use an interpolated string such as `$\"Hello, {name}\"`."
+            },
+            {
+              "label": "Branches on excited",
+              "pattern": "\\bexcited\\b[^;{}]*\\?[^;]*:|\\bif\\s*\\(\\s*!?\\s*excited\\b",
+              "hint": "Use a ternary (`excited ? a : b`) or an `if (excited)` block."
+            },
+            {
+              "label": "Returns a value",
+              "pattern": "\\breturn\\b|=>",
+              "hint": "C# needs an explicit `return` (or an expression-bodied `=>` member)."
+            }
+          ],
+          "solution": "public static string Greet(string name, bool excited = false)\n{\n    var greeting = $\"Hello, {name}\";\n    return excited ? $\"{greeting}!\" : greeting;\n}"
+        }
+      },
+      {
+        "slug": "classes-and-records",
+        "title": "Classes, properties & records",
+        "summary": "attr_reader, initialize and value objects in C#.",
+        "minutes": 20,
+        "body": "### Properties instead of attr_*\n\n```ruby\nclass User\n  attr_reader :email\n  attr_accessor :name\nend\n```\n\n```csharp\npublic class User\n{\n    public string Email { get; }        // attr_reader\n    public string Name { get; set; }    // attr_accessor\n    public string Slug { get; init; }   // settable only while constructing\n}\n```\n\nProperties are PascalCase. Fields (`_camelCase`) hold private state, like Ruby instance variables.\n\n### Constructors\n\n`initialize` becomes a constructor named after the class. Since C# 12 you can also use a **primary constructor**:\n\n```csharp\npublic class Mailer(ISmtpClient client)\n{\n    public void Send() => client.Deliver();\n}\n```\n\n### Records: value objects for free\n\nDDD value objects want immutability and value equality. A `record` gives you both, plus a readable `ToString()`:\n\n```csharp\npublic record Money(decimal Amount, string Currency = \"USD\");\n\nnew Money(10m) == new Money(10m); // true — compared by value\nvar more = price with { Amount = 20m }; // non-destructive copy\n```\n\n### Overriding methods\n\nRuby lets you redefine `to_s` freely. In C# you must say `override`:\n\n```csharp\npublic override string ToString() => $\"{Amount:F2} {Currency}\";\n```\n\n`{Amount:F2}` is a format specifier — the equivalent of `format('%.2f', amount)`.\n",
+        "quiz": [
+          {
+            "id": "q1",
+            "prompt": "Which C# member best matches Ruby's `attr_reader :name`?",
+            "options": [
+              "public string Name { get; set; }",
+              "public string Name { get; }",
+              "private string name;",
+              "[Reader] string Name"
+            ],
+            "answer": 1,
+            "explanation": "A get-only auto property can be read publicly but only set in the constructor."
+          },
+          {
+            "id": "q2",
+            "prompt": "Which C# type gives you value equality and immutability with the least code — ideal for DDD value objects?",
+            "options": [
+              "class",
+              "interface",
+              "record",
+              "enum"
+            ],
+            "answer": 2,
+            "explanation": "Records generate equality, hashing, `ToString` and `with` copies for you."
+          },
+          {
+            "id": "q3",
+            "prompt": "What replaces Ruby's `initialize`?",
+            "options": [
+              "A method called Init()",
+              "A constructor named after the class (or a primary constructor)",
+              "The static Main() method",
+              "Overriding `new`"
+            ],
+            "answer": 1,
+            "explanation": "Constructors share the class name; primary constructors put parameters right on the class declaration."
+          }
+        ],
+        "exercise": {
+          "prompt": "Model this Ruby value object in C#. Create a `Money` class or record with a read-only `decimal Amount`, a read-only `string Currency` that defaults to `\"USD\"`, and override `ToString()` to format the amount with two decimals followed by the currency.",
+          "rails": "class Money\n  attr_reader :amount, :currency\n\n  def initialize(amount, currency = \"USD\")\n    @amount = amount\n    @currency = currency\n  end\n\n  def to_s\n    \"#{format('%.2f', amount)} #{currency}\"\n  end\nend",
+          "starter": "// Model Money as a C# class or record\n",
+          "checks": [
+            {
+              "label": "Declares a Money class or record",
+              "pattern": "\\b(?:class|record(?:\\s+struct|\\s+class)?|struct)\\s+Money\\b",
+              "hint": "Try `public record Money(...)` or `public class Money`."
+            },
+            {
+              "label": "Amount is a decimal",
+              "pattern": "\\bdecimal\\s+Amount\\b",
+              "hint": "Use `decimal` for money — never `double`."
+            },
+            {
+              "label": "Currency defaults to \"USD\"",
+              "pattern": "\\bstring\\s+\\w*[Cc]urrency\\s*(?:\\{[^}]*\\}\\s*)?=\\s*\\\"USD\\\"",
+              "hint": "Give the currency parameter or property a default: `string Currency = \"USD\"`."
+            },
+            {
+              "label": "Properties have no public setter",
+              "pattern": "(?<!private\\s+)\\bset\\s*;",
+              "hint": "Make it immutable: use `{ get; }`, `{ get; init; }` or positional record parameters.",
+              "forbid": true
+            },
+            {
+              "label": "Overrides ToString()",
+              "pattern": "\\boverride\\s+string\\s+ToString\\s*\\(\\s*\\)",
+              "hint": "Use `public override string ToString()`."
+            },
+            {
+              "label": "Formats the amount with two decimals",
+              "pattern": "\\{\\s*Amount\\s*:\\s*(?:[FfNn]2|0\\.00)\\s*\\}|Amount\\.ToString\\(\\s*\\\"(?:[FfNn]2|0\\.00)\\\"|\\{0:(?:[FfNn]2|0\\.00)\\}",
+              "hint": "Use a format specifier such as `{Amount:F2}`."
+            }
+          ],
+          "solution": "public record Money(decimal Amount, string Currency = \"USD\")\n{\n    public override string ToString() => $\"{Amount:F2} {Currency}\";\n}"
+        }
+      },
+      {
+        "slug": "collections-linq",
+        "title": "Collections & LINQ",
+        "summary": "Enumerable#map/select/sort_by become Select/Where/OrderBy.",
+        "minutes": 20,
+        "body": "LINQ (Language Integrated Query) is C#'s answer to Ruby's `Enumerable`.\n\n| Ruby | LINQ |\n|------|------|\n| `map` | `Select` |\n| `select` / `filter` | `Where` |\n| `reject` | `Where(x => !...)` |\n| `find` / `detect` | `FirstOrDefault` |\n| `sort_by` | `OrderBy` / `OrderByDescending` |\n| `group_by` | `GroupBy` |\n| `uniq` | `Distinct` |\n| `first(n)` / `take(n)` | `Take(n)` |\n| `sum` / `reduce` | `Sum` / `Aggregate` |\n| `any?` / `all?` | `Any` / `All` |\n\n```csharp\nvar adminEmails = users\n    .Where(u => u.IsAdmin)\n    .OrderBy(u => u.Name)\n    .Select(u => u.Email)\n    .ToList();\n```\n\n### Lambdas\n\nRuby blocks `{ |u| u.admin? }` become lambdas `u => u.IsAdmin`. `&:email` has no shorthand — write `u => u.Email`.\n\n### Deferred execution\n\nLINQ queries are **lazy** (like Ruby's `.lazy`). Nothing runs until you enumerate — with `foreach`, `ToList()`, `First()`, `Count()`, etc. Call `ToList()` when you want a concrete, reusable result.\n\n### Collection types\n\n- `List<T>` ≈ Ruby `Array`\n- `Dictionary<TKey, TValue>` ≈ `Hash`\n- `HashSet<T>` ≈ `Set`\n- Accept `IEnumerable<T>` in parameters to stay flexible, like duck typing over `each`.\n",
+        "quiz": [
+          {
+            "id": "q1",
+            "prompt": "Ruby's `select { |x| ... }` corresponds to which LINQ method?",
+            "options": [
+              "Select",
+              "Where",
+              "Filter",
+              "Find"
+            ],
+            "answer": 1,
+            "explanation": "Careful: LINQ `Select` is Ruby's `map`. Filtering is `Where`."
+          },
+          {
+            "id": "q2",
+            "prompt": "When does a LINQ query over a list actually execute?",
+            "options": [
+              "As soon as each method is called",
+              "When the result is enumerated, e.g. ToList() or foreach",
+              "Only inside a database transaction",
+              "When the garbage collector runs"
+            ],
+            "answer": 1,
+            "explanation": "LINQ uses deferred execution; operators build a pipeline that runs when enumerated."
+          },
+          {
+            "id": "q3",
+            "prompt": "What is the closest equivalent of `users.find { |u| u.admin? }` (returns nil when none match)?",
+            "options": [
+              "users.First(u => u.IsAdmin)",
+              "users.Single(u => u.IsAdmin)",
+              "users.FirstOrDefault(u => u.IsAdmin)",
+              "users.Where(u => u.IsAdmin)"
+            ],
+            "answer": 2,
+            "explanation": "`First` throws when nothing matches; `FirstOrDefault` returns null/default like Ruby's nil."
+          }
+        ],
+        "exercise": {
+          "prompt": "Write `TopCustomerEmails` that takes an `IEnumerable<Order>` (each order has `decimal Total` and `string Email`) and returns a `List<string>` with the same behaviour as the Ruby method, using LINQ.",
+          "rails": "def top_customer_emails(orders)\n  orders\n    .select { |o| o.total > 100 }\n    .sort_by { |o| -o.total }\n    .map(&:email)\n    .uniq\n    .first(3)\nend",
+          "starter": "public static List<string> TopCustomerEmails(IEnumerable<Order> orders)\n{\n    // your LINQ pipeline here\n}\n",
+          "checks": [
+            {
+              "label": "Accepts a sequence of Order",
+              "pattern": "TopCustomerEmails\\s*\\(\\s*(?:IEnumerable|IReadOnlyList|IReadOnlyCollection|IList|List|ICollection)<\\s*Order\\s*>\\s+\\w+",
+              "hint": "The parameter should be `IEnumerable<Order> orders`."
+            },
+            {
+              "label": "Filters orders over 100 with Where",
+              "pattern": "\\.Where\\s*\\(\\s*\\(?\\s*\\w+\\s*\\)?\\s*=>\\s*\\w+\\.Total\\s*>\\s*100(?:\\.0+)?[mM]?\\s*\\)",
+              "hint": "Ruby `select` is LINQ `Where(o => o.Total > 100)`."
+            },
+            {
+              "label": "Sorts by Total, highest first",
+              "pattern": "\\.OrderByDescending\\s*\\(\\s*\\(?\\s*\\w+\\s*\\)?\\s*=>\\s*\\w+\\.Total\\s*\\)",
+              "hint": "`sort_by { -total }` is `OrderByDescending(o => o.Total)`."
+            },
+            {
+              "label": "Projects to Email with Select",
+              "pattern": "\\.Select\\s*\\(\\s*\\(?\\s*\\w+\\s*\\)?\\s*=>\\s*\\w+\\.Email\\s*\\)",
+              "hint": "Ruby `map(&:email)` is `Select(o => o.Email)`."
+            },
+            {
+              "label": "Removes duplicates",
+              "pattern": "\\.Distinct\\s*\\(\\s*\\)",
+              "hint": "Ruby `uniq` is `Distinct()`."
+            },
+            {
+              "label": "Takes the first 3",
+              "pattern": "\\.Take\\s*\\(\\s*3\\s*\\)",
+              "hint": "Ruby `first(3)` is `Take(3)`."
+            },
+            {
+              "label": "Returns a List",
+              "pattern": "\\.ToList\\s*\\(\\s*\\)",
+              "hint": "Materialize the lazy query with `ToList()`."
+            }
+          ],
+          "solution": "public static List<string> TopCustomerEmails(IEnumerable<Order> orders)\n{\n    return orders\n        .Where(o => o.Total > 100m)\n        .OrderByDescending(o => o.Total)\n        .Select(o => o.Email)\n        .Distinct()\n        .Take(3)\n        .ToList();\n}"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "aspnet-core",
+    "title": "ASP.NET Core for Rails Developers",
+    "description": "Controllers, dependency injection and the middleware pipeline — the parts of Rails you use every day, the .NET way.",
+    "lessons": [
+      {
+        "slug": "controllers-routing",
+        "title": "Controllers & routing",
+        "summary": "routes.rb and render json: become attributes and ActionResult.",
+        "minutes": 20,
+        "body": "### Routing lives on the controller\n\nRails centralizes routes in `config/routes.rb`. ASP.NET Core API controllers usually declare them with **attributes**:\n\n```csharp\n[ApiController]\n[Route(\"api/posts\")]\npublic class PostsController : ControllerBase\n{\n    [HttpGet]                 // GET /api/posts\n    public IActionResult Index() => Ok(_posts);\n\n    [HttpGet(\"{id}\")]         // GET /api/posts/42\n    public IActionResult Show(int id) => ...;\n\n    [HttpPost]                // POST /api/posts\n    public IActionResult Create(CreatePostRequest body) => ...;\n}\n```\n\n`[ApiController]` turns on automatic model validation (400 responses) and smart binding: `id` comes from the route, complex types from the JSON body — no `params.require(:post).permit(...)` needed.\n\n### Responses\n\n| Rails | ASP.NET Core |\n|-------|--------------|\n| `render json: post` | `return Ok(post);` |\n| `head :not_found` | `return NotFound();` |\n| `render json: post, status: :created, location: post` | `return CreatedAtAction(nameof(Show), new { id = post.Id }, post);` |\n| `head :no_content` | `return NoContent();` |\n\nReturn `ActionResult<Post>` to get both typed responses and helpers like `NotFound()`.\n\n### Async all the way\n\nDatabase and HTTP calls are async. Make actions `async Task<ActionResult<T>>` and `await` the calls — the thread is freed while waiting, similar to how Puma threads would be blocked otherwise.\n\n### Minimal APIs\n\nFor tiny services there is also a Sinatra-like style: `app.MapGet(\"/api/posts/{id}\", (int id) => ...)`.\n",
+        "quiz": [
+          {
+            "id": "q1",
+            "prompt": "Which statement is the closest equivalent of `render json: @post` (status 200)?",
+            "options": [
+              "return Json(post, 200);",
+              "return Ok(post);",
+              "return View(post);",
+              "Response.Write(post);"
+            ],
+            "answer": 1,
+            "explanation": "`Ok(value)` returns 200 and serializes the value as JSON."
+          },
+          {
+            "id": "q2",
+            "prompt": "In `[HttpGet(\"{id}\")] public ActionResult<Post> Show(int id)`, where does `id` come from?",
+            "options": [
+              "The query string only",
+              "The route template, via model binding",
+              "The request body",
+              "A global params hash"
+            ],
+            "answer": 1,
+            "explanation": "Route values bind to parameters with the same name automatically."
+          },
+          {
+            "id": "q3",
+            "prompt": "What does the `[ApiController]` attribute add?",
+            "options": [
+              "It makes the class a singleton",
+              "Automatic 400 responses for invalid models and API-friendly binding",
+              "Server-side HTML rendering",
+              "Database migrations"
+            ],
+            "answer": 1,
+            "explanation": "It's API conventions: validation responses, binding source inference and problem details."
+          }
+        ],
+        "exercise": {
+          "prompt": "Port this controller to ASP.NET Core. Create a `ProductsController` API controller routed at `api/products` with a `GET {id}` action that returns `NotFound()` when the product doesn't exist and `Ok(product)` otherwise. Assume an injected `AppDbContext` with a `Products` DbSet.",
+          "rails": "# config/routes.rb\nget \"/api/products/:id\", to: \"products#show\"\n\nclass ProductsController < ApplicationController\n  def show\n    product = Product.find_by(id: params[:id])\n    if product\n      render json: product\n    else\n      head :not_found\n    end\n  end\nend",
+          "starter": "// Write ProductsController here\n",
+          "checks": [
+            {
+              "label": "Marked with [ApiController]",
+              "pattern": "\\[[^\\]]*\\bApiController\\b",
+              "hint": "Add `[ApiController]` above the class."
+            },
+            {
+              "label": "Routed at api/products",
+              "pattern": "Route\\s*\\(\\s*\\\"/?api/(?:products|\\[controller\\])\\\"",
+              "hint": "Add `[Route(\"api/products\")]`.",
+              "flags": "i"
+            },
+            {
+              "label": "ProductsController inherits ControllerBase",
+              "pattern": "class\\s+ProductsController\\s*(?:\\([^)]*\\))?\\s*:\\s*(?:ControllerBase|Controller)\\b",
+              "hint": "API controllers inherit from `ControllerBase`."
+            },
+            {
+              "label": "Has a GET action with an {id} route",
+              "pattern": "HttpGet\\s*\\(\\s*\\\"\\{\\s*id(?::\\w+)?\\s*\\}\\\"\\s*\\)",
+              "hint": "Use `[HttpGet(\"{id}\")]` on the action."
+            },
+            {
+              "label": "Looks the product up by id",
+              "pattern": "\\b(?:FindAsync|Find|FirstOrDefaultAsync|FirstOrDefault|SingleOrDefaultAsync|SingleOrDefault)\\s*\\(",
+              "hint": "Use `await db.Products.FindAsync(id)`."
+            },
+            {
+              "label": "Returns NotFound() when missing",
+              "pattern": "\\bNotFound\\s*\\(\\s*\\)",
+              "hint": "`head :not_found` is `return NotFound();`."
+            },
+            {
+              "label": "Returns the product with Ok()",
+              "pattern": "\\bOk\\s*\\(\\s*\\w+\\s*\\)",
+              "hint": "`render json: product` is `return Ok(product);`."
+            }
+          ],
+          "solution": "[ApiController]\n[Route(\"api/products\")]\npublic class ProductsController(AppDbContext db) : ControllerBase\n{\n    [HttpGet(\"{id}\")]\n    public async Task<ActionResult<Product>> Show(int id)\n    {\n        var product = await db.Products.FindAsync(id);\n        if (product is null) return NotFound();\n        return Ok(product);\n    }\n}"
+        }
+      },
+      {
+        "slug": "dependency-injection",
+        "title": "Dependency injection & services",
+        "summary": "Service objects and initializers become a built-in DI container.",
+        "minutes": 20,
+        "body": "Rails apps often reach for globals (`Rails.cache`, `SomeClient.instance`) or hand-wire service objects. ASP.NET Core has a **built-in DI container**: you register services once in `Program.cs` and ask for them in constructors.\n\n```csharp\n// Program.cs\nbuilder.Services.AddScoped<IInvoiceRepository, SqlInvoiceRepository>();\nbuilder.Services.AddSingleton<IClock, SystemClock>();\nbuilder.Services.AddTransient<InvoiceService>();\n```\n\n```csharp\npublic class InvoiceService(IInvoiceRepository repo, IClock clock)\n{\n    public Task<Invoice?> FindAsync(int id) => repo.FindAsync(id);\n}\n```\n\n### Lifetimes\n\n| Lifetime | One instance per… | Typical use |\n|----------|-------------------|-------------|\n| Singleton | application | config, clocks, HTTP client factories |\n| Scoped | HTTP request | `DbContext`, unit-of-work services |\n| Transient | resolution | lightweight stateless helpers |\n\nNever inject a scoped service into a singleton — it would outlive its request.\n\n### Why interfaces?\n\nDepending on `IEmailSender` rather than `SmtpEmailSender` lets you swap implementations per environment and use fakes in tests — the same reason you'd pass a client into a Ruby service object instead of hard-coding it.\n",
+        "quiz": [
+          {
+            "id": "q1",
+            "prompt": "Which lifetime creates one instance per HTTP request?",
+            "options": [
+              "Singleton",
+              "Scoped",
+              "Transient",
+              "Static"
+            ],
+            "answer": 1,
+            "explanation": "Scoped services live for one request; `DbContext` is registered as scoped."
+          },
+          {
+            "id": "q2",
+            "prompt": "Where do you normally register services?",
+            "options": [
+              "In each controller's constructor",
+              "On `builder.Services` in Program.cs",
+              "In appsettings.json",
+              "In a Rails-style initializer file that is auto-loaded"
+            ],
+            "answer": 1,
+            "explanation": "`builder.Services.AddScoped<...>()` etc. in Program.cs."
+          },
+          {
+            "id": "q3",
+            "prompt": "Why depend on an interface like `IEmailSender`?",
+            "options": [
+              "Interfaces run faster",
+              "So implementations can be swapped and faked in tests",
+              "C# forbids constructor parameters of class types",
+              "To enable JSON serialization"
+            ],
+            "answer": 1,
+            "explanation": "Interfaces decouple consumers from implementations."
+          }
+        ],
+        "exercise": {
+          "prompt": "Translate this to idiomatic .NET DI. Define an `IEmailSender` interface with `Task SendAsync(string to, string subject)`, a `WelcomeMailer` class that receives an `IEmailSender` through its constructor and exposes `Task DeliverAsync(User user)`, and register both as scoped services on `builder.Services` (use any class name, e.g. `SmtpEmailSender`, for the implementation).",
+          "rails": "class WelcomeMailer\n  def initialize(smtp_client)\n    @smtp_client = smtp_client\n  end\n\n  def deliver(user)\n    @smtp_client.send_mail(to: user.email, subject: \"Welcome!\")\n  end\nend\n\n# config/initializers/mailer.rb\nRails.application.config.welcome_mailer = WelcomeMailer.new(SmtpClient.new)",
+          "starter": "// Interface, mailer class and Program.cs registrations\n",
+          "checks": [
+            {
+              "label": "Declares the IEmailSender interface",
+              "pattern": "\\binterface\\s+IEmailSender\\b",
+              "hint": "Start with `public interface IEmailSender { ... }`."
+            },
+            {
+              "label": "Interface has Task SendAsync(string, string)",
+              "pattern": "\\bTask\\s+SendAsync\\s*\\(\\s*string\\s+\\w+\\s*,\\s*string\\s+\\w+\\s*\\)",
+              "hint": "Declare `Task SendAsync(string to, string subject);`."
+            },
+            {
+              "label": "WelcomeMailer receives IEmailSender via its constructor",
+              "pattern": "WelcomeMailer\\s*\\(\\s*IEmailSender\\s+\\w+\\s*\\)",
+              "hint": "Use `public WelcomeMailer(IEmailSender sender)` or a primary constructor."
+            },
+            {
+              "label": "Exposes Task DeliverAsync(User user)",
+              "pattern": "\\bTask\\s+DeliverAsync\\s*\\(\\s*User\\s+\\w+\\s*\\)",
+              "hint": "Add `public Task DeliverAsync(User user)`."
+            },
+            {
+              "label": "Sends to the user's email",
+              "pattern": "SendAsync\\s*\\(\\s*\\w+\\.Email\\b",
+              "hint": "Call `SendAsync(user.Email, \"Welcome!\")`."
+            },
+            {
+              "label": "Registers IEmailSender as scoped",
+              "pattern": "AddScoped\\s*<\\s*IEmailSender\\s*,\\s*\\w+\\s*>\\s*\\(\\s*\\)",
+              "hint": "`builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();`"
+            },
+            {
+              "label": "Registers WelcomeMailer",
+              "pattern": "Add(?:Scoped|Transient)\\s*<\\s*WelcomeMailer\\s*>\\s*\\(\\s*\\)",
+              "hint": "`builder.Services.AddScoped<WelcomeMailer>();`"
+            }
+          ],
+          "solution": "public interface IEmailSender\n{\n    Task SendAsync(string to, string subject);\n}\n\npublic class WelcomeMailer(IEmailSender sender)\n{\n    public Task DeliverAsync(User user) => sender.SendAsync(user.Email, \"Welcome!\");\n}\n\n// Program.cs\nbuilder.Services.AddScoped<IEmailSender, SmtpEmailSender>();\nbuilder.Services.AddScoped<WelcomeMailer>();"
+        }
+      },
+      {
+        "slug": "middleware",
+        "title": "The middleware pipeline",
+        "summary": "Rack middleware becomes ASP.NET Core middleware with RequestDelegate.",
+        "minutes": 15,
+        "body": "Rack middleware wraps `@app.call(env)`. ASP.NET Core middleware wraps `await next(context)`.\n\n```csharp\npublic class TenantMiddleware(RequestDelegate next)\n{\n    public async Task InvokeAsync(HttpContext context)\n    {\n        // before — like code before @app.call(env)\n        context.Items[\"Tenant\"] = context.Request.Headers[\"X-Tenant\"].ToString();\n\n        await next(context);   // call the rest of the pipeline\n\n        // after — like code after @app.call(env)\n    }\n}\n\n// Program.cs\napp.UseMiddleware<TenantMiddleware>();\n```\n\n### Order matters\n\nMiddleware runs in the order it is registered, exactly like `config.middleware.use`/`insert_before`. Typical order:\n\n1. `UseExceptionHandler`\n2. `UseHttpsRedirection`\n3. `UseStaticFiles`\n4. `UseRouting`\n5. `UseAuthentication` → `UseAuthorization`\n6. `MapControllers`\n\n### Inline middleware\n\nFor quick work, `app.Use(async (context, next) => { ...; await next(context); });` is the lambda form.\n\n### Timing and logging\n\nUse `System.Diagnostics.Stopwatch` for timings and an injected `ILogger<T>` for structured logs: `logger.LogInformation(\"{Path} took {Elapsed} ms\", path, ms)` — the placeholders become searchable fields in Application Insights.\n",
+        "quiz": [
+          {
+            "id": "q1",
+            "prompt": "What is the ASP.NET Core equivalent of a Rack middleware's `call(env)`?",
+            "options": [
+              "`void Configure(IApplicationBuilder app)`",
+              "`Task InvokeAsync(HttpContext context)`",
+              "`IActionResult Index()`",
+              "`static void Main()`"
+            ],
+            "answer": 1,
+            "explanation": "Convention-based middleware exposes `InvokeAsync(HttpContext)`."
+          },
+          {
+            "id": "q2",
+            "prompt": "What does `await next(context)` do?",
+            "options": [
+              "Ends the request immediately",
+              "Runs the rest of the pipeline and waits for it to finish",
+              "Starts a background job",
+              "Redirects to the next route"
+            ],
+            "answer": 1,
+            "explanation": "It's the equivalent of `@app.call(env)`."
+          },
+          {
+            "id": "q3",
+            "prompt": "Does registration order matter in Program.cs?",
+            "options": [
+              "No, the framework sorts middleware automatically",
+              "Yes, middleware runs in the order it is registered",
+              "Only for static files",
+              "Only in production"
+            ],
+            "answer": 1,
+            "explanation": "For example `UseAuthentication` must come before `UseAuthorization`."
+          }
+        ],
+        "exercise": {
+          "prompt": "Port this Rack middleware to an ASP.NET Core middleware class named `RequestTimerMiddleware`. Take a `RequestDelegate` and an `ILogger<RequestTimerMiddleware>` in the constructor, time the request with a `Stopwatch`, log the request path and elapsed milliseconds, and register it with `app.UseMiddleware<...>()`.",
+          "rails": "class RequestTimer\n  def initialize(app)\n    @app = app\n  end\n\n  def call(env)\n    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)\n    response = @app.call(env)\n    elapsed = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round\n    Rails.logger.info(\"#{env['PATH_INFO']} took #{elapsed}ms\")\n    response\n  end\nend\n\n# config/application.rb\nconfig.middleware.use RequestTimer",
+          "starter": "// RequestTimerMiddleware + registration in Program.cs\n",
+          "checks": [
+            {
+              "label": "Constructor takes a RequestDelegate",
+              "pattern": "RequestTimer\\w*\\s*\\([^)]*\\bRequestDelegate\\s+\\w+",
+              "hint": "Accept `RequestDelegate next` in the constructor or primary constructor."
+            },
+            {
+              "label": "Implements Task InvokeAsync(HttpContext)",
+              "pattern": "\\bTask\\s+InvokeAsync\\s*\\(\\s*HttpContext\\s+\\w+",
+              "hint": "Add `public async Task InvokeAsync(HttpContext context)`."
+            },
+            {
+              "label": "Times the request with Stopwatch",
+              "pattern": "Stopwatch\\.StartNew\\s*\\(\\s*\\)|new\\s+Stopwatch\\s*\\(",
+              "hint": "Use `var sw = Stopwatch.StartNew();`."
+            },
+            {
+              "label": "Awaits the next middleware",
+              "pattern": "await\\s+_?next\\s*(?:\\.Invoke)?\\s*\\(\\s*\\w+\\s*\\)",
+              "hint": "Call `await next(context);` — the equivalent of `@app.call(env)`.",
+              "flags": "i"
+            },
+            {
+              "label": "Logs the request path",
+              "pattern": "\\bLog(?:Information|Debug|Trace)\\s*\\([^;]*Request\\.Path",
+              "hint": "Log with `logger.LogInformation(\"{Path} took {Elapsed} ms\", context.Request.Path, ...)`."
+            },
+            {
+              "label": "Logs the elapsed milliseconds",
+              "pattern": "\\bLog(?:Information|Debug|Trace)\\s*\\([^;]*Elapsed(?:Milliseconds)?",
+              "hint": "Pass `sw.ElapsedMilliseconds` to the logger."
+            },
+            {
+              "label": "Registers the middleware",
+              "pattern": "\\.UseMiddleware\\s*<\\s*RequestTimer\\w*\\s*>\\s*\\(\\s*\\)",
+              "hint": "In Program.cs: `app.UseMiddleware<RequestTimerMiddleware>();`."
+            }
+          ],
+          "solution": "public class RequestTimerMiddleware(RequestDelegate next, ILogger<RequestTimerMiddleware> logger)\n{\n    public async Task InvokeAsync(HttpContext context)\n    {\n        var sw = Stopwatch.StartNew();\n        await next(context);\n        logger.LogInformation(\"{Path} took {Elapsed} ms\", context.Request.Path, sw.ElapsedMilliseconds);\n    }\n}\n\n// Program.cs\napp.UseMiddleware<RequestTimerMiddleware>();"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "ef-core",
+    "title": "Data with Entity Framework Core",
+    "description": "ActiveRecord models, scopes and migrations translated to EF Core.",
+    "lessons": [
+      {
+        "slug": "models-dbcontext",
+        "title": "Entities, DbContext & associations",
+        "summary": "ActiveRecord::Base splits into plain entities plus a DbContext.",
+        "minutes": 20,
+        "body": "ActiveRecord combines data, persistence and validation in one class. EF Core splits them:\n\n- **Entities** are plain C# classes (POCOs) — just properties.\n- A **DbContext** is the unit of work: it exposes `DbSet<T>` tables, tracks changes and calls `SaveChangesAsync()`.\n\n```csharp\npublic class Author\n{\n    public int Id { get; set; }                 // primary key by convention\n    public string Name { get; set; } = \"\";\n    public List<Post> Posts { get; set; } = []; // has_many :posts\n}\n\npublic class BlogContext(DbContextOptions<BlogContext> options) : DbContext(options)\n{\n    public DbSet<Author> Authors => Set<Author>();\n}\n```\n\n### Associations\n\n| Rails | EF Core |\n|-------|---------|\n| `belongs_to :author` | `public int AuthorId { get; set; }` + `public Author Author { get; set; } = null!;` |\n| `has_many :comments` | `public List<Comment> Comments { get; set; } = [];` |\n| `has_one :profile` | `public Profile? Profile { get; set; }` |\n\n### Validations\n\nSimple validations use **data annotations**, which ASP.NET Core also uses for request validation:\n\n```csharp\n[Required, MaxLength(120)]\npublic string Title { get; set; } = \"\";\n```\n\nMore complex rules go in `OnModelCreating` (Fluent API) or a library such as FluentValidation.\n",
+        "quiz": [
+          {
+            "id": "q1",
+            "prompt": "Which EF Core type plays the role of ActiveRecord's connection, query entry point and change tracker?",
+            "options": [
+              "DbSet<T>",
+              "DbContext",
+              "IQueryable",
+              "MigrationBuilder"
+            ],
+            "answer": 1,
+            "explanation": "The DbContext holds DbSets, tracks entities and saves changes."
+          },
+          {
+            "id": "q2",
+            "prompt": "How do you express `has_many :comments` on an entity?",
+            "options": [
+              "[HasMany] string Comments",
+              "public List<Comment> Comments { get; set; } = [];",
+              "public int CommentsId { get; set; }",
+              "public Comment Comments { get; set; }"
+            ],
+            "answer": 1,
+            "explanation": "A collection navigation property; EF infers the foreign key on Comment."
+          },
+          {
+            "id": "q3",
+            "prompt": "What's the data-annotation equivalent of `validates :title, presence: true`?",
+            "options": [
+              "[Key]",
+              "[Required]",
+              "[NotMapped]",
+              "[Index]"
+            ],
+            "answer": 1,
+            "explanation": "`[Required]` both validates input and makes the column NOT NULL."
+          }
+        ],
+        "exercise": {
+          "prompt": "Translate this model into an EF Core entity `Post` with an `Id`, a required `Title` limited to 120 characters, an `AuthorId` foreign key plus `Author` navigation, and a `Comments` collection. Also declare a context class that inherits `DbContext` and exposes `DbSet<Post> Posts`.",
+          "rails": "class Post < ApplicationRecord\n  belongs_to :author\n  has_many :comments\n  validates :title, presence: true, length: { maximum: 120 }\nend",
+          "starter": "// Post entity + DbContext\n",
+          "checks": [
+            {
+              "label": "Declares a Post class",
+              "pattern": "\\bclass\\s+Post\\b",
+              "hint": "Start with `public class Post`."
+            },
+            {
+              "label": "Has an Id primary key",
+              "pattern": "\\b(?:int|long|Guid)\\s+Id\\s*\\{",
+              "hint": "Add `public int Id { get; set; }`."
+            },
+            {
+              "label": "Title is required",
+              "pattern": "\\[[^\\]]*\\bRequired\\b[^\\]]*\\]|\\brequired\\s+string\\s+Title\\b|IsRequired\\s*\\(",
+              "hint": "Annotate Title with `[Required]`."
+            },
+            {
+              "label": "Title is limited to 120 characters",
+              "pattern": "(?:MaxLength|StringLength)\\s*\\(\\s*120\\s*\\)|HasMaxLength\\s*\\(\\s*120\\s*\\)",
+              "hint": "Use `[MaxLength(120)]`."
+            },
+            {
+              "label": "Has an AuthorId foreign key",
+              "pattern": "\\b(?:int|long|Guid)\\s+AuthorId\\b",
+              "hint": "`belongs_to :author` needs `public int AuthorId { get; set; }`."
+            },
+            {
+              "label": "Has an Author navigation property",
+              "pattern": "\\bAuthor\\??\\s+Author\\s*\\{",
+              "hint": "Add `public Author Author { get; set; } = null!;`."
+            },
+            {
+              "label": "Has a Comments collection",
+              "pattern": "\\b(?:ICollection|List|IList|IEnumerable|HashSet)<\\s*Comment\\s*>\\s+Comments\\b",
+              "hint": "Add `public List<Comment> Comments { get; set; } = [];`."
+            },
+            {
+              "label": "Declares a DbContext",
+              "pattern": "\\bclass\\s+\\w+\\s*(?:\\([^)]*\\))?\\s*:\\s*DbContext\\b",
+              "hint": "Create `public class BlogContext : DbContext`."
+            },
+            {
+              "label": "Exposes DbSet<Post> Posts",
+              "pattern": "\\bDbSet<\\s*Post\\s*>\\s+Posts\\b",
+              "hint": "Add `public DbSet<Post> Posts => Set<Post>();`."
+            }
+          ],
+          "solution": "public class Post\n{\n    public int Id { get; set; }\n\n    [Required, MaxLength(120)]\n    public string Title { get; set; } = \"\";\n\n    public int AuthorId { get; set; }\n    public Author Author { get; set; } = null!;\n\n    public List<Comment> Comments { get; set; } = [];\n}\n\npublic class BlogContext(DbContextOptions<BlogContext> options) : DbContext(options)\n{\n    public DbSet<Post> Posts => Set<Post>();\n}"
+        }
+      },
+      {
+        "slug": "querying",
+        "title": "Querying with LINQ to Entities",
+        "summary": "where/includes/order/limit become Where/Include/OrderBy/Take.",
+        "minutes": 15,
+        "body": "EF Core translates LINQ on `IQueryable<T>` into SQL — the same methods you learned for collections.\n\n```ruby\nPost.where(published: true).order(created_at: :desc).limit(5)\n```\n\n```csharp\nawait db.Posts\n    .Where(p => p.Published)\n    .OrderByDescending(p => p.CreatedAt)\n    .Take(5)\n    .ToListAsync();\n```\n\n### Eager loading\n\n`includes(:author)` becomes `.Include(p => p.Author)`; nested `includes(comments: :user)` becomes `.Include(p => p.Comments).ThenInclude(c => c.User)`. Without it you get null navigations (EF doesn't lazy-load by default) rather than N+1 queries.\n\n### When does SQL run?\n\nLike ActiveRecord relations, queries are lazy. They run when you call a terminal async method: `ToListAsync`, `FirstOrDefaultAsync`, `CountAsync`, `AnyAsync`…\n\n### Scopes\n\nRails scopes map nicely to extension methods:\n\n```csharp\npublic static class PostQueries\n{\n    public static IQueryable<Post> Published(this IQueryable<Post> q) => q.Where(p => p.Published);\n}\n// db.Posts.Published().ToListAsync()\n```\n\n### Read-only queries\n\nAdd `.AsNoTracking()` when you won't modify the results — EF skips change tracking and it's faster.\n",
+        "quiz": [
+          {
+            "id": "q1",
+            "prompt": "What is the EF Core equivalent of `Post.includes(:comments)`?",
+            "options": [
+              "db.Posts.Join(db.Comments)",
+              "db.Posts.Include(p => p.Comments)",
+              "db.Posts.Select(p => p.Comments)",
+              "db.Posts.Load(\"comments\")"
+            ],
+            "answer": 1,
+            "explanation": "`Include` eager-loads a navigation property."
+          },
+          {
+            "id": "q2",
+            "prompt": "When does an `IQueryable` query hit the database?",
+            "options": [
+              "When `Where` is called",
+              "When it's materialized, e.g. ToListAsync() or FirstOrDefaultAsync()",
+              "At application startup",
+              "Every time a property is read"
+            ],
+            "answer": 1,
+            "explanation": "Queries are composed lazily and executed by terminal operators."
+          },
+          {
+            "id": "q3",
+            "prompt": "What does `AsNoTracking()` do?",
+            "options": [
+              "Disables SQL logging",
+              "Skips change tracking for read-only queries",
+              "Prevents the query from using indexes",
+              "Runs the query in a new transaction"
+            ],
+            "answer": 1,
+            "explanation": "Tracking is only needed if you plan to modify and save the entities."
+          }
+        ],
+        "exercise": {
+          "prompt": "Write `public async Task<List<Post>> RecentPublishedAsync()` in a repository that has a `db` (or `_db`) `DbContext` field. It should return the 10 newest published posts with their authors eager-loaded.",
+          "rails": "def recent_published\n  Post.where(published: true)\n      .includes(:author)\n      .order(created_at: :desc)\n      .limit(10)\n      .to_a\nend",
+          "starter": "public async Task<List<Post>> RecentPublishedAsync()\n{\n    \n}\n",
+          "checks": [
+            {
+              "label": "Async method returning Task<List<Post>>",
+              "pattern": "\\bTask<\\s*(?:List|IReadOnlyList|IEnumerable)<\\s*Post\\s*>\\s*>\\s+RecentPublishedAsync\\s*\\(\\s*\\)",
+              "hint": "Signature: `public async Task<List<Post>> RecentPublishedAsync()`."
+            },
+            {
+              "label": "Filters published posts",
+              "pattern": "\\.Where\\s*\\(\\s*\\(?\\s*\\w+\\s*\\)?\\s*=>\\s*\\w+\\.(?:Is)?Published\\b",
+              "hint": "`where(published: true)` is `.Where(p => p.Published)`."
+            },
+            {
+              "label": "Eager-loads Author",
+              "pattern": "\\.Include\\s*\\(\\s*\\(?\\s*\\w+\\s*\\)?\\s*=>\\s*\\w+\\.Author\\s*\\)",
+              "hint": "`includes(:author)` is `.Include(p => p.Author)`."
+            },
+            {
+              "label": "Orders by CreatedAt descending",
+              "pattern": "\\.OrderByDescending\\s*\\(\\s*\\(?\\s*\\w+\\s*\\)?\\s*=>\\s*\\w+\\.CreatedAt\\s*\\)",
+              "hint": "Use `.OrderByDescending(p => p.CreatedAt)`."
+            },
+            {
+              "label": "Limits to 10",
+              "pattern": "\\.Take\\s*\\(\\s*10\\s*\\)",
+              "hint": "`limit(10)` is `.Take(10)`."
+            },
+            {
+              "label": "Awaits ToListAsync",
+              "pattern": "\\bawait\\b[^;]*\\.ToListAsync\\s*\\(",
+              "hint": "Finish with `await ... .ToListAsync()`."
+            }
+          ],
+          "solution": "public async Task<List<Post>> RecentPublishedAsync()\n{\n    return await db.Posts\n        .Where(p => p.Published)\n        .Include(p => p.Author)\n        .OrderByDescending(p => p.CreatedAt)\n        .Take(10)\n        .ToListAsync();\n}"
+        }
+      },
+      {
+        "slug": "migrations",
+        "title": "Migrations",
+        "summary": "rails g migration and db:migrate become dotnet ef.",
+        "minutes": 15,
+        "body": "In Rails you write migrations and the schema follows. In EF Core you usually **change the model first** and let the tooling generate the migration by diffing against a model snapshot.\n\n| Rails | EF Core CLI |\n|-------|-------------|\n| `rails g migration AddSlugToPosts` | `dotnet ef migrations add AddSlugToPosts` |\n| `rails db:migrate` | `dotnet ef database update` |\n| `rails db:rollback` | `dotnet ef database update <PreviousMigration>` |\n| delete an unapplied migration | `dotnet ef migrations remove` |\n| `db/schema.rb` | `Migrations/<Context>ModelSnapshot.cs` |\n\nA generated migration has explicit `Up` and `Down` methods (Rails' reversible `change` doesn't exist):\n\n```csharp\npublic partial class AddPublishedAt : Migration\n{\n    protected override void Up(MigrationBuilder migrationBuilder)\n    {\n        migrationBuilder.AddColumn<DateTime>(\n            name: \"PublishedAt\", table: \"Posts\", nullable: true);\n    }\n\n    protected override void Down(MigrationBuilder migrationBuilder)\n    {\n        migrationBuilder.DropColumn(name: \"PublishedAt\", table: \"Posts\");\n    }\n}\n```\n\nAlways review generated migrations — renames are often generated as drop + add, which loses data. Use `migrationBuilder.RenameColumn` instead.\n\nIn production, prefer generating an idempotent SQL script (`dotnet ef migrations script --idempotent`) or a migration bundle and running it in your deployment pipeline.\n",
+        "quiz": [
+          {
+            "id": "q1",
+            "prompt": "What's the EF Core equivalent of `rails db:migrate`?",
+            "options": [
+              "dotnet ef migrations add",
+              "dotnet ef database update",
+              "dotnet build --migrate",
+              "dotnet run db:migrate"
+            ],
+            "answer": 1,
+            "explanation": "`database update` applies pending migrations."
+          },
+          {
+            "id": "q2",
+            "prompt": "How does `dotnet ef migrations add` know what to generate?",
+            "options": [
+              "It reads db/schema.rb",
+              "It diffs the current model against the model snapshot",
+              "It inspects the live database only",
+              "You must write every migration by hand"
+            ],
+            "answer": 1,
+            "explanation": "The snapshot records the model at the last migration."
+          },
+          {
+            "id": "q3",
+            "prompt": "Why are both `Up` and `Down` written explicitly?",
+            "options": [
+              "EF Core has no reversible `change` method",
+              "Down is only for tests",
+              "Up runs in development and Down in production",
+              "They're optional and ignored"
+            ],
+            "answer": 0,
+            "explanation": "`Down` is how EF reverts a migration when you update to an earlier one."
+          }
+        ],
+        "exercise": {
+          "prompt": "Write the EF Core migration class `AddSlugToPosts`. `Up` should add a non-nullable string column `Slug` (default empty string) to `Posts` and a unique index on it; `Down` should drop the index and the column.",
+          "rails": "class AddSlugToPosts < ActiveRecord::Migration[7.1]\n  def change\n    add_column :posts, :slug, :string, null: false, default: \"\"\n    add_index :posts, :slug, unique: true\n  end\nend",
+          "starter": "public partial class AddSlugToPosts : Migration\n{\n    \n}\n",
+          "checks": [
+            {
+              "label": "AddSlugToPosts inherits Migration",
+              "pattern": "\\bclass\\s+AddSlugToPosts\\s*:\\s*Migration\\b",
+              "hint": "`public partial class AddSlugToPosts : Migration`."
+            },
+            {
+              "label": "Overrides Up(MigrationBuilder)",
+              "pattern": "\\boverride\\s+void\\s+Up\\s*\\(\\s*MigrationBuilder\\s+\\w+\\s*\\)",
+              "hint": "`protected override void Up(MigrationBuilder migrationBuilder)`."
+            },
+            {
+              "label": "Overrides Down(MigrationBuilder)",
+              "pattern": "\\boverride\\s+void\\s+Down\\s*\\(\\s*MigrationBuilder\\s+\\w+\\s*\\)",
+              "hint": "`protected override void Down(MigrationBuilder migrationBuilder)`."
+            },
+            {
+              "label": "Adds a string Slug column to Posts",
+              "pattern": "AddColumn\\s*<\\s*string\\s*>\\s*\\((?=[^;]*\\\"Slug\\\")(?=[^;]*\\\"Posts\\\")[^;]*\\)",
+              "hint": "`migrationBuilder.AddColumn<string>(name: \"Slug\", table: \"Posts\", ...)`."
+            },
+            {
+              "label": "Column is not nullable",
+              "pattern": "AddColumn[^;]*\\bnullable\\s*:\\s*false",
+              "hint": "Pass `nullable: false`."
+            },
+            {
+              "label": "Column defaults to an empty string",
+              "pattern": "AddColumn[^;]*\\bdefaultValue\\s*:\\s*(?:\\\"\\\"|string\\.Empty)",
+              "hint": "Pass `defaultValue: \"\"`."
+            },
+            {
+              "label": "Creates a unique index on Slug",
+              "pattern": "CreateIndex\\s*\\((?=[^;]*\\\"Posts\\\")(?=[^;]*\\\"Slug\\\")(?=[^;]*\\bunique\\s*:\\s*true)[^;]*\\)",
+              "hint": "`migrationBuilder.CreateIndex(name: \"IX_Posts_Slug\", table: \"Posts\", column: \"Slug\", unique: true)`."
+            },
+            {
+              "label": "Down drops the index",
+              "pattern": "\\bDropIndex\\s*\\(",
+              "hint": "Call `migrationBuilder.DropIndex(...)` in Down."
+            },
+            {
+              "label": "Down drops the Slug column",
+              "pattern": "\\bDropColumn\\s*\\((?=[^;]*\\\"Slug\\\")[^;]*\\)",
+              "hint": "Call `migrationBuilder.DropColumn(name: \"Slug\", table: \"Posts\")`."
+            }
+          ],
+          "solution": "public partial class AddSlugToPosts : Migration\n{\n    protected override void Up(MigrationBuilder migrationBuilder)\n    {\n        migrationBuilder.AddColumn<string>(\n            name: \"Slug\", table: \"Posts\", nullable: false, defaultValue: \"\");\n\n        migrationBuilder.CreateIndex(\n            name: \"IX_Posts_Slug\", table: \"Posts\", column: \"Slug\", unique: true);\n    }\n\n    protected override void Down(MigrationBuilder migrationBuilder)\n    {\n        migrationBuilder.DropIndex(name: \"IX_Posts_Slug\", table: \"Posts\");\n        migrationBuilder.DropColumn(name: \"Slug\", table: \"Posts\");\n    }\n}"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "azure-from-code",
+    "title": "Azure from Code for AWS Engineers",
+    "description": "Use Azure services from C#: Blob Storage instead of S3, and configuration plus Key Vault instead of ENV and Rails credentials.",
+    "lessons": [
+      {
+        "slug": "blob-storage",
+        "title": "Blob Storage instead of S3",
+        "summary": "Buckets become containers; aws-sdk becomes Azure.Storage.Blobs.",
+        "minutes": 15,
+        "body": "| AWS | Azure |\n|-----|-------|\n| S3 bucket | Blob **container** inside a **storage account** |\n| object key | blob name |\n| `Aws::S3::Client` | `BlobServiceClient` / `BlobContainerClient` / `BlobClient` |\n| IAM role on EC2/ECS | **Managed Identity** |\n| presigned URL | SAS token / user delegation SAS |\n\n```csharp\nusing Azure.Identity;\nusing Azure.Storage.Blobs;\n\nvar service = new BlobServiceClient(\n    new Uri(\"https://myaccount.blob.core.windows.net\"),\n    new DefaultAzureCredential());\n\nvar container = service.GetBlobContainerClient(\"invoices\");\nawait container.CreateIfNotExistsAsync();\n\nawait using var file = File.OpenRead(path);\nawait container.UploadBlobAsync(\"2024/inv-1.pdf\", file);\n```\n\n### DefaultAzureCredential\n\n`DefaultAzureCredential` tries, in order, environment variables, workload/managed identity, Visual Studio, and `az login`. The same code works on your laptop and in Azure with no secrets in config — like the AWS default credential provider chain.\n\nConnection strings (`new BlobContainerClient(connectionString, \"invoices\")`) also work, but prefer managed identity in production.\n",
+        "quiz": [
+          {
+            "id": "q1",
+            "prompt": "What is the Azure equivalent of an S3 bucket?",
+            "options": [
+              "A resource group",
+              "A blob container in a storage account",
+              "A Key Vault",
+              "An App Service plan"
+            ],
+            "answer": 1,
+            "explanation": "Storage accounts hold containers; containers hold blobs."
+          },
+          {
+            "id": "q2",
+            "prompt": "What does `DefaultAzureCredential` do?",
+            "options": [
+              "Creates a new service principal",
+              "Tries a chain of credential sources such as managed identity and `az login`",
+              "Stores an access key in appsettings.json",
+              "Disables authentication in development"
+            ],
+            "answer": 1,
+            "explanation": "Like the AWS default credential provider chain."
+          },
+          {
+            "id": "q3",
+            "prompt": "Which Azure feature replaces an IAM role attached to an EC2 instance?",
+            "options": [
+              "Managed Identity",
+              "Azure Policy",
+              "Resource locks",
+              "SAS tokens"
+            ],
+            "answer": 0,
+            "explanation": "Managed identities give compute resources an Entra ID identity without secrets."
+          }
+        ],
+        "exercise": {
+          "prompt": "Upload the local file at `path` to the `invoices` container with the blob name `2024/inv-1.pdf` using the Azure Blob Storage SDK. Use either a connection string or `DefaultAzureCredential`, and `await` the upload.",
+          "rails": "s3 = Aws::S3::Client.new(region: \"us-east-1\")\nFile.open(path, \"rb\") do |file|\n  s3.put_object(bucket: \"invoices\", key: \"2024/inv-1.pdf\", body: file)\nend",
+          "starter": "// using Azure.Storage.Blobs;\n",
+          "checks": [
+            {
+              "label": "Creates a Blob client",
+              "pattern": "\\bnew\\s+Blob(?:Service|Container)Client\\s*\\(",
+              "hint": "Create a `BlobServiceClient` or `BlobContainerClient`."
+            },
+            {
+              "label": "Targets the invoices container",
+              "pattern": "\\\"(?:[^\\\"\\n]*/)?invoices/?\\\"",
+              "hint": "Use the container name `\"invoices\"`."
+            },
+            {
+              "label": "Uses the blob name 2024/inv-1.pdf",
+              "pattern": "\\\"2024/inv-1\\.pdf\\\"",
+              "hint": "The S3 key becomes the blob name `\"2024/inv-1.pdf\"`."
+            },
+            {
+              "label": "Reads the local file",
+              "pattern": "File\\.Open(?:Read)?\\s*\\(|\\bFileStream\\b|UploadAsync\\s*\\(\\s*path\\b",
+              "hint": "Open the file with `File.OpenRead(path)`."
+            },
+            {
+              "label": "Awaits the upload",
+              "pattern": "\\bawait\\b[^;]*\\bUpload(?:Blob)?Async\\s*\\(",
+              "hint": "Use `await container.UploadBlobAsync(...)` or `await blob.UploadAsync(...)`."
+            }
+          ],
+          "solution": "var container = new BlobContainerClient(\n    new Uri(\"https://myaccount.blob.core.windows.net/invoices\"),\n    new DefaultAzureCredential());\n\nawait using var file = File.OpenRead(path);\nawait container.UploadBlobAsync(\"2024/inv-1.pdf\", file);"
+        }
+      },
+      {
+        "slug": "configuration-key-vault",
+        "title": "Configuration & Key Vault",
+        "summary": "ENV and Rails credentials become IConfiguration backed by Key Vault.",
+        "minutes": 15,
+        "body": "ASP.NET Core merges configuration from many providers into one `IConfiguration`: `appsettings.json`, `appsettings.{Environment}.json`, user secrets (dev), environment variables, command-line args — and optionally **Azure Key Vault**.\n\n```csharp\nvar stripeKey = builder.Configuration[\"Stripe:SecretKey\"];\nvar timeout = builder.Configuration.GetValue<int>(\"HttpTimeout\", 30);\n```\n\n### Naming\n\n- Hierarchy uses `:` → `Stripe:SecretKey`\n- Environment variables use `__` → `Stripe__SecretKey`\n- Key Vault secret names use `--` → `Stripe--SecretKey`\n\n### Key Vault ≈ Secrets Manager\n\n```csharp\nbuilder.Configuration.AddAzureKeyVault(\n    new Uri(\"https://my-vault.vault.azure.net/\"),\n    new DefaultAzureCredential());\n```\n\nAfter this, secrets read exactly like any other config value.\n\n### Strongly typed options\n\nBind a section to a class rather than reading strings everywhere:\n\n```csharp\nbuilder.Services.Configure<StripeOptions>(builder.Configuration.GetSection(\"Stripe\"));\n// inject IOptions<StripeOptions>\n```\n",
+        "quiz": [
+          {
+            "id": "q1",
+            "prompt": "Which environment variable overrides the configuration key `Stripe:SecretKey`?",
+            "options": [
+              "STRIPE_SECRET_KEY",
+              "Stripe__SecretKey",
+              "Stripe.SecretKey",
+              "Stripe--SecretKey"
+            ],
+            "answer": 1,
+            "explanation": "Double underscores map to the `:` separator in environment variables."
+          },
+          {
+            "id": "q2",
+            "prompt": "Which AWS service is closest to Azure Key Vault for application secrets?",
+            "options": [
+              "S3",
+              "Secrets Manager",
+              "CloudFront",
+              "SQS"
+            ],
+            "answer": 1,
+            "explanation": "Key Vault stores secrets, keys and certificates."
+          },
+          {
+            "id": "q3",
+            "prompt": "How do you read an int setting with a default of 30?",
+            "options": [
+              "Configuration[\"HttpTimeout\"] ?? 30",
+              "Configuration.GetValue<int>(\"HttpTimeout\", 30)",
+              "int.Parse(Configuration.HttpTimeout)",
+              "ENV.fetch(\"HttpTimeout\", 30)"
+            ],
+            "answer": 1,
+            "explanation": "`GetValue<T>(key, default)` converts and falls back."
+          }
+        ],
+        "exercise": {
+          "prompt": "In `Program.cs`, add Azure Key Vault as a configuration source using `DefaultAzureCredential`, then read the Stripe secret key from `Stripe:SecretKey` and the HTTP timeout from `HttpTimeout` as an `int` defaulting to `30`.",
+          "rails": "stripe_key = Rails.application.credentials.dig(:stripe, :secret_key)\ntimeout = ENV.fetch(\"HTTP_TIMEOUT\", \"30\").to_i",
+          "starter": "var builder = WebApplication.CreateBuilder(args);\n\n",
+          "checks": [
+            {
+              "label": "Adds the Key Vault configuration provider",
+              "pattern": "\\bAddAzureKeyVault\\s*\\(",
+              "hint": "Call `builder.Configuration.AddAzureKeyVault(vaultUri, credential)`."
+            },
+            {
+              "label": "Authenticates with DefaultAzureCredential",
+              "pattern": "\\bnew\\s+DefaultAzureCredential\\s*\\(",
+              "hint": "Pass `new DefaultAzureCredential()`."
+            },
+            {
+              "label": "Reads Stripe:SecretKey",
+              "pattern": "Configuration\\s*\\[\\s*\\\"Stripe:SecretKey\\\"\\s*\\]|GetValue\\s*<\\s*string\\??\\s*>\\s*\\(\\s*\\\"Stripe:SecretKey\\\"|GetSection\\s*\\(\\s*\\\"Stripe\\\"\\s*\\)",
+              "hint": "Use `builder.Configuration[\"Stripe:SecretKey\"]`."
+            },
+            {
+              "label": "Reads HttpTimeout as int with default 30",
+              "pattern": "GetValue\\s*<\\s*int\\s*>\\s*\\(\\s*\\\"Http_?Timeout\\\"\\s*,\\s*30\\s*\\)",
+              "hint": "Use `builder.Configuration.GetValue<int>(\"HttpTimeout\", 30)`.",
+              "flags": "i"
+            }
+          ],
+          "solution": "var builder = WebApplication.CreateBuilder(args);\n\nbuilder.Configuration.AddAzureKeyVault(\n    new Uri(\"https://my-vault.vault.azure.net/\"),\n    new DefaultAzureCredential());\n\nvar stripeKey = builder.Configuration[\"Stripe:SecretKey\"];\nvar timeout = builder.Configuration.GetValue<int>(\"HttpTimeout\", 30);"
+        }
+      }
+    ]
+  }
+]
