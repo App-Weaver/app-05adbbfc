@@ -1,46 +1,85 @@
 import Link from "next/link";
 import { COURSES, PATH, findLesson } from "@/lib/learning/curriculum";
 import { completedCount, getProgressMap, isUnlocked, nextLesson } from "@/lib/learning/progress";
+import { dailyReview } from "@/lib/queries";
 import { requireUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export default async function LearnPage() {
   const user = await requireUser();
-  const progress = await getProgressMap(user.id);
+  const [progress, review] = await Promise.all([getProgressMap(user.id), dailyReview(user.id)]);
+  const quizzesPassed = PATH.filter((l) => progress.get(l.id)?.quiz_passed).length;
+  const challengesPassed = PATH.filter((l) => progress.get(l.id)?.exercise_passed).length;
+
   const done = completedCount(progress);
   const next = nextLesson(progress);
   const pct = Math.round((done / PATH.length) * 100);
+  const nextProgress = next ? progress.get(next.id) : undefined;
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="h1">Learning path</h1>
-        <p className="muted">
-          A guided route from Rails &amp; AWS to C#, ASP.NET Core, EF Core and Azure. Each lesson ends with a quiz and a coding
-          challenge: rewrite a Rails snippet in C# and the checker tells you what&apos;s missing. Finish both to unlock the next lesson.
-        </p>
-      </div>
-
-      <div className="card flex flex-wrap items-center gap-6">
-        <div className="min-w-56 flex-1">
-          <div className="mb-1 flex justify-between text-sm">
-            <span className="font-medium">Overall progress</span>
-            <span className="text-slate-500">{done}/{PATH.length} lessons · {pct}%</span>
-          </div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full rounded-full bg-indigo-600" style={{ width: `${pct}%` }} />
-          </div>
+      <section className="rounded-2xl bg-gradient-to-br from-indigo-600 to-sky-600 p-6 text-white shadow-sm sm:p-8">
+        <div className="text-sm font-semibold uppercase tracking-wide text-indigo-100">
+          {user.name ? `${user.name.split(" ")[0]}'s learning path` : "Your learning path"}
         </div>
         {next ? (
-          <Link href={next.href} className="btn-primary">
-            {done === 0 ? "Start" : "Continue"}: {next.title} →
-          </Link>
+          <>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight">{done === 0 ? "Start here: " : "Up next: "}{next.title}</h1>
+            <p className="mt-1 text-indigo-100">
+              {next.courseTitle} · Lesson {next.index + 1} of {PATH.length} · {next.minutes} min
+            </p>
+            <p className="mt-3 max-w-2xl text-indigo-50">{next.summary}</p>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <Link href={next.href} className="inline-flex items-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow hover:bg-indigo-50">
+                {nextProgress ? "Resume lesson" : done === 0 ? "Start lesson 1" : "Start lesson"} →
+              </Link>
+              {nextProgress && (
+                <span className="text-sm text-indigo-100">
+                  Quiz {nextProgress.quiz_passed ? "passed" : "to do"} · Code challenge {nextProgress.exercise_passed ? "passed" : "to do"}
+                </span>
+              )}
+            </div>
+          </>
         ) : (
-          <span className="badge bg-emerald-100 text-emerald-800">Path complete — nice work!</span>
+          <>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight">You finished the whole path!</h1>
+            <p className="mt-2 text-indigo-50">Revisit any lesson below, or keep your skills fresh with the daily review.</p>
+            <Link href="/dashboard" className="mt-5 inline-flex items-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow hover:bg-indigo-50">
+              Open daily review →
+            </Link>
+          </>
         )}
+        <div className="mt-6">
+          <div className="mb-1 flex justify-between text-sm text-indigo-100">
+            <span>Overall progress</span>
+            <span>{done}/{PATH.length} lessons · {pct}%</span>
+          </div>
+          <div className="h-2.5 overflow-hidden rounded-full bg-white/25">
+            <div className="h-full rounded-full bg-white" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-3 gap-4">
+        {[
+          { label: "Lessons complete", value: `${done}/${PATH.length}` },
+          { label: "Quizzes passed", value: quizzesPassed },
+          { label: "Code challenges passed", value: challengesPassed },
+        ].map((x) => (
+          <div key={x.label} className="card">
+            <div className="label">{x.label}</div>
+            <div className="text-2xl font-bold">{x.value}</div>
+          </div>
+        ))}
       </div>
 
+      <div className="grid gap-8 lg:grid-cols-3">
+      <div className="space-y-4 lg:col-span-2">
+      <div>
+        <h2 className="h2">Courses</h2>
+        <p className="muted">Each lesson ends with a quiz and a Rails → C# coding challenge. Pass both to unlock the next lesson.</p>
+      </div>
       <ol className="space-y-6">
         {COURSES.map((course, ci) => {
           const lessons = course.lessons.map((l) => findLesson(course.slug, l.slug)!);
@@ -102,6 +141,51 @@ export default async function LearnPage() {
           );
         })}
       </ol>
+      </div>
+
+      <aside className="space-y-4">
+        <div className="card">
+          <h2 className="h2">Today&apos;s review</h2>
+          <p className="muted mb-3">Short spaced-repetition practice between lessons.</p>
+          {review.items.length === 0 ? (
+            <p className="text-sm text-slate-600">
+              No concept cards yet. <Link href="/dashboard" className="text-indigo-600 underline">Load the starter pack</Link> to get daily practice.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {review.items.slice(0, 3).map((c) => (
+                <li key={c.id}>
+                  <Link href={`/concepts/${c.id}`} className="block rounded-lg border border-slate-200 px-3 py-2 text-sm hover:border-indigo-300">
+                    <span className="font-medium">{c.source_term}</span> <span className="text-slate-400">→</span> {c.target_term}
+                    <span className="block text-xs text-slate-500">{c.confidence ? `Confidence ${c.confidence}/5` : "Not reviewed yet"}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link href="/dashboard" className="btn mt-3 w-full">Open daily review</Link>
+        </div>
+        <div className="card">
+          <h2 className="h2 mb-2">Toolkit</h2>
+          <ul className="space-y-1 text-sm">
+            {[
+              { href: "/concepts", label: "Rosetta mappings", body: "Your own concept cards" },
+              { href: "/cloud", label: "Cloud dictionary", body: "AWS → Azure services" },
+              { href: "/glossary", label: "Glossary", body: "Ubiquitous language" },
+              { href: "/checklists", label: "Auth checklists", body: "Azure AD B2C flows" },
+              { href: "/progress", label: "Progress chart", body: "Confidence over time" },
+            ].map((t) => (
+              <li key={t.href}>
+                <Link href={t.href} className="flex justify-between rounded-md px-2 py-1.5 hover:bg-slate-50">
+                  <span className="font-medium text-slate-800">{t.label}</span>
+                  <span className="text-slate-400">{t.body}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </aside>
+      </div>
     </div>
   );
 }

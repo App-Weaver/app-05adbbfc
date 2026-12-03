@@ -33,9 +33,24 @@ export default async function Dashboard() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="h1">Welcome back{user.name ? `, ${user.name.split(" ")[0]}` : ""}</h1>
-        <p className="muted">Here&apos;s what to study today.</p>
+        <h1 className="h1">Daily review</h1>
+        <p className="muted">Spaced-repetition practice to reinforce your learning path{user.name ? `, ${user.name.split(" ")[0]}` : ""}.</p>
       </div>
+
+      <section className="card flex flex-wrap items-center justify-between gap-4 border-indigo-200 bg-indigo-50/60">
+        <div>
+          <div className="label">Learning path</div>
+          <div className="font-semibold">
+            {upNext ? `Up next: ${upNext.title}` : "All lessons complete"}
+          </div>
+          <p className="muted">
+            {lessonsDone}/{PATH.length} lessons complete{upNext ? ` · ${upNext.courseTitle}` : ""}
+          </p>
+        </div>
+        <Link href={upNext?.href ?? "/learn"} className="btn-primary">
+          {upNext ? (lessonsDone === 0 ? "Start learning" : "Continue lesson") : "Review path"} →
+        </Link>
+      </section>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
         {[
@@ -52,25 +67,10 @@ export default async function Dashboard() {
         ))}
       </div>
 
-      <section className="card flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="label">Learning path</div>
-          <div className="font-semibold">
-            {upNext ? `Up next: ${upNext.title}` : "All lessons complete"}
-          </div>
-          <p className="muted">
-            {lessonsDone}/{PATH.length} lessons complete{upNext ? ` · ${upNext.courseTitle}` : ""}
-          </p>
-        </div>
-        <Link href={upNext?.href ?? "/learn"} className="btn-primary">
-          {upNext ? (lessonsDone === 0 ? "Start learning" : "Continue lesson") : "Review path"} →
-        </Link>
-      </section>
-
       <section>
         <div className="mb-3 flex items-end justify-between">
           <div>
-            <h2 className="h2">Daily review</h2>
+            <h2 className="h2">Concepts to review</h2>
             <p className="muted">
               {review.dueCount > 0
                 ? `${review.dueCount} concept${review.dueCount === 1 ? "" : "s"} due. Rate each one 1 (lost) to 5 (mastered) after reviewing it.`

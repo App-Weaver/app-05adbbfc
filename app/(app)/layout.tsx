@@ -11,7 +11,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-3">
-          <Link href="/dashboard" className="font-bold text-slate-900">
+          <Link href="/learn" className="font-bold text-slate-900">
             Rails <span className="text-indigo-600">→</span> .NET
           </Link>
           <NavLinks />

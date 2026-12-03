@@ -31,7 +31,7 @@ export default function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         const { error } = await authClient.signIn.email({ email, password });
         if (error) throw new Error(error.message || "Invalid email or password");
       }
-      router.push("/dashboard");
+      router.push("/learn");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -46,7 +46,7 @@ export default function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     try {
       const { error } = await authClient.signIn.social({
         provider: "google",
-        callbackURL: `${window.location.origin}/dashboard`,
+        callbackURL: `${window.location.origin}/learn`,
       });
       if (error) throw new Error(error.message || "Google sign-in failed");
     } catch (err) {
